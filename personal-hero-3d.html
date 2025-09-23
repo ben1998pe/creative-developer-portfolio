@@ -471,10 +471,12 @@
         </div>
     </footer>
 
-    <!-- Three.js CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Main app is a module: import Three.js + GLTFLoader directly -->
     
-    <script>
+    <script type="module">
+        import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js';
+        import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.152.2/examples/jsm/loaders/GLTFLoader.js';
+
         class PersonalHero3D {
             constructor() {
                 this.scene = null;
@@ -556,15 +558,17 @@
             }
             
             async loadFloatingTechnologies() {
-                const loader = new THREE.GLTFLoader();
+                // Support both legacy THREE.GLTFLoader and module GLTFLoaderMod
+                const LoaderCtor = (window.THREE && window.THREE.GLTFLoader) ? window.THREE.GLTFLoader : window.GLTFLoaderMod;
+                const loader = new GLTFLoader();
                 
                 // Configuración de tecnologías flotantes
                 const technologies = [
                     {
                         name: 'n8n',
-                        path: './models/floating/n8n-nodes.glb',
-                        position: [2, 1, 0],
-                        scale: [0.5, 0.5, 0.5],
+                        path: './models/workspace/n8n.glb',
+                        position: [1.2, 1.0, -0.2],
+                        scale: [0.8, 0.8, 0.8],
                         color: 0xff6b6b
                     },
                     {
@@ -627,7 +631,30 @@
             
             loadModel(loader, path) {
                 return new Promise((resolve, reject) => {
-                    loader.load(path, resolve, undefined, reject);
+                    loader.load(
+                        path,
+                        (gltf) => {
+                            // Auto-center and auto-scale model to a reasonable size
+                            const model = gltf.scene;
+                            try {
+                            const box = new THREE.Box3().setFromObject(model);
+                            const size = box.getSize(new THREE.Vector3());
+                            const center = box.getCenter(new THREE.Vector3());
+                                // Center the model around origin
+                                model.position.sub(center);
+                                // Scale so largest dimension fits target size
+                                const maxDim = Math.max(size.x, size.y, size.z) || 1;
+                                const target = 1.2; // world units
+                                const scale = target / maxDim;
+                                model.scale.multiplyScalar(scale);
+                            } catch (e) {
+                                console.warn('Auto-center/scale failed:', e);
+                            }
+                            resolve(gltf);
+                        },
+                        undefined,
+                        reject
+                    );
                 });
             }
             
